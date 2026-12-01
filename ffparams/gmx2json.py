@@ -226,7 +226,7 @@ def build_output(nonbonded_blocks, block_order, bonded_data, selected_blocks, va
 
 def main():
     parser = argparse.ArgumentParser(description="Parse MINFF .itp files and export to JSON.")
-    parser.add_argument("--variant", help="Base name used in ffnonbonded_*.itp (e.g. gminff or tminff_k0)")
+    parser.add_argument("--variant", help="Base name used in ffnonbonded_*.itp (e.g. gminff or tminff)")
     parser.add_argument("--input_dir", default=".", help="Directory containing the .itp files")
     parser.add_argument("-blocks", "--blocks", nargs="+", help="Specific #ifdef block names to extract (mineral, ions, water). If omitted, all blocks are exported.")
     parser.add_argument("--list-blocks", action="store_true", help="List available #ifdef blocks in the non-bonded file and exit.")
@@ -254,15 +254,6 @@ def main():
         print(f"Missing nonbonded file: {nonbonded_file}")
         return
 
-    if not bonded_file or not os.path.exists(bonded_file):
-        fallback_bonded_file = os.path.join(args.input_dir, "ffbonded.itp")
-        if os.path.exists(fallback_bonded_file):
-            print(f"Using fallback bonded file: {fallback_bonded_file}")
-            bonded_file = fallback_bonded_file
-        else:
-            print("Missing bonded file and fallback ffbonded.itp not found.")
-            return
-
     nonbonded_blocks, block_order = parse_nonbonded_blocks(nonbonded_file)
 
     if args.list_blocks:
@@ -275,6 +266,18 @@ def main():
             print("No #ifdef blocks found; only unconditional atomtypes are present.")
         return
 
+    if not bonded_file or not os.path.exists(bonded_file):
+        candidates = [os.path.join(os.path.dirname(nonbonded_file) or ".", "ffbonded.itp"),
+                      os.path.join(args.input_dir, "ffbonded.itp")]
+        for fallback_bonded_file in candidates:
+            if os.path.exists(fallback_bonded_file):
+                print(f"Using fallback bonded file: {fallback_bonded_file}")
+                bonded_file = fallback_bonded_file
+                break
+        else:
+            print("Missing bonded file and fallback ffbonded.itp not found.")
+            return
+
     bonded_data = parse_bonded_file(bonded_file)
     parsed_data = build_output(
         nonbonded_blocks=nonbonded_blocks,
@@ -286,7 +289,15 @@ def main():
         bonded_path=bonded_file
     )
 
-    output_file = args.output or f"minff_{variant}.json"
+    if args.output:
+        output_file = args.output
+    elif variant:
+        output_file = f"minff_{variant}.json"
+    else:
+        stem = os.path.splitext(os.path.basename(nonbonded_file))[0]
+        if stem.startswith("ffnonbonded"):
+            stem = stem[len("ffnonbonded"):].lstrip("_")
+        output_file = f"minff_{stem}.json" if stem else "minff.json"
     with open(output_file, "w") as handle:
         json.dump(parsed_data, handle, indent=2)
     print(f"Written output to {output_file}")
