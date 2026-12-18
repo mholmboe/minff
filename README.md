@@ -127,6 +127,16 @@ write_atom_xyz(MINERAL,Box_dim,'minff_MINERAL.xyz')
 
 ```
 
+### The grompp note about atoms not bound by a potential
+
+`gmx grompp` prints a note of this kind on essentially any MINFF topology:
+
+> NOTE: In moleculetype 'MMT_1' 768 atoms are not bound by a potential or constraint to any other atom in the same moleculetype.
+
+It is expected and can be ignored. The check behind it, `checkForUnboundAtoms()` in `src/gromacs/gmxpreprocess/grompp.cpp`, counts only two-atom interactions, since it tests `NRAL(ftype) == 2`. Angles are three-atom interactions and never register, however many the topology contains. The atoms listed are the metals and the bridging oxygens, which carry O-M-O and M-O-H angles but no explicit bond. It is a note rather than a warning, so grompp exits normally and `-maxwarn` is not needed.
+
+Do not try to silence it by adding connection-only bonds (`funct 5`). The same check skips those explicitly, so the note remains, and they do feed the exclusion graph, so they change the non-bonded energy.
+
 
 # Mineral List
 

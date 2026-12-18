@@ -90,6 +90,7 @@ Some points to be aware of:
 - If `gmx x2top` cannot find atom types, double-check that every atom name listed in your coordinate file appears in the `.n2t` mapping (case-insensitive first character matching is used).
 - When re-running after edits, clean or remove any previously generated topology files to avoid confusing downstream tools.
 - Use `gmx help x2top` to confirm the updated option descriptions are visible; this confirms you are running the patched binary.
+- `gmx grompp` will note that a number of atoms "are not bound by a potential or constraint". This is expected for a MINFF topology and can be ignored: the check counts only two-atom interactions (`NRAL(ftype) == 2` in `checkForUnboundAtoms()`), so the O-M-O and M-O-H angles holding the metals and the bridging oxygens are not counted. It is a note, not a warning, and needs no `-maxwarn`. Adding connection-only bonds (`funct 5`) will not remove it and will change the non-bonded energy, since those do feed the exclusion graph.
 
 ---
 For deeper details on MINFF formatting, inspect `src/gromacs/gmxpreprocess/x2top.cpp` or the surrounding helper routines (`writeMinffTopology`, `writeMinffAnglesSection`, etc.).
